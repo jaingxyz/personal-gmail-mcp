@@ -119,19 +119,20 @@ async function runLoopbackFlow(): Promise<OAuth2Client> {
         const error = url.searchParams.get("error");
 
         if (error) {
-          finish(res, `Authorization failed: ${error}`);
+          const safeError = sanitizeLogValue(error);
+          finish(res, 400, `Authorization failed: ${safeError}`);
           cleanup();
-          reject(new Error(`OAuth error: ${error}`));
+          reject(new Error(`OAuth error: ${safeError}`));
           return;
         }
         if (returnedState !== state) {
-          finish(res, "State mismatch — aborting.");
+          finish(res, 400, "State mismatch — aborting.");
           cleanup();
           reject(new Error("OAuth state mismatch (possible CSRF)"));
           return;
         }
         if (!code) {
-          finish(res, "No authorization code received.");
+          finish(res, 400, "No authorization code received.");
           cleanup();
           reject(new Error("No authorization code in callback"));
           return;
@@ -155,13 +156,14 @@ async function runLoopbackFlow(): Promise<OAuth2Client> {
             await saveCredentials(tokens);
             finish(
               res,
+              200,
               "Authentication complete. You can close this tab and return to the terminal.",
             );
             cleanup();
             resolvePromise(client);
           })
           .catch((err) => {
-            finish(res, "Token exchange failed.");
+            finish(res, 500, "Token exchange failed.");
             cleanup();
             reject(err);
           });
@@ -176,11 +178,19 @@ async function runLoopbackFlow(): Promise<OAuth2Client> {
     }
     function finish(
       res: import("node:http").ServerResponse,
+      statusCode: number,
       message: string,
     ): void {
       res
-        .writeHead(200, { "Content-Type": "text/html" })
-        .end(`<!doctype html><meta charset="utf-8"><p>${message}</p>`);
+        .writeHead(statusCode, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": "default-src 'none'",
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "no-store",
+        })
+        .end(
+          `<!doctype html><meta charset="utf-8"><p>${escapeHtml(message)}</p>`,
+        );
     }
 
     // Bind to an ephemeral port on the loopback interface, then build the auth
@@ -206,15 +216,30 @@ async function runLoopbackFlow(): Promise<OAuth2Client> {
   });
 }
 
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function sanitizeLogValue(value: string): string {
+  // Strip CR/LF and control characters to prevent log injection (CWE-117).
+  // eslint-disable-next-line no-control-regex
+  return value.replace(/[\r\n\x00-\x1f\x7f]/g, " ").slice(0, 200);
+}
+
 function openBrowser(url: string): void {
   // Pass the URL as an argv element (no shell), so it can't be interpreted as
   // a shell command. Best-effort; if it fails the user copies the URL from
-  // stderr. On Windows, `cmd /c start "" <url>` ("" = empty window title).
+  // stderr. On Windows, rundll32 avoids cmd.exe interpreting '&' in query strings.
   const platform = process.platform;
   if (platform === "darwin") {
     execFile("open", [url], () => {});
   } else if (platform === "win32") {
-    execFile("cmd", ["/c", "start", "", url], () => {});
+    execFile("rundll32", ["url.dll,FileProtocolHandler", url], () => {});
   } else {
     execFile("xdg-open", [url], () => {});
   }

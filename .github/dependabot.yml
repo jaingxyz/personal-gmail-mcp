@@ -9,7 +9,19 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
+    # typescript-eslint@8 requires typescript <6.1.0 (TypeScript 7 is the
+    # native Go port and drops the JS compiler API typescript-eslint uses).
+    ignore:
+      - dependency-name: "typescript"
+        versions:
+          - ">= 7.0.0"
     groups:
+      # vitest and its plugins pin each other as exact peers, so they must move
+      # in one PR — including majors. Listed first: first matching group wins.
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
       production-minor-and-patch:
         dependency-type: production
         update-types:

@@ -98,9 +98,13 @@ export function buildRawMessage(opts: {
   references?: string;
 }): string {
   const lines: string[] = [];
-  lines.push(`To: ${opts.to.join(", ")}`);
-  if (opts.cc?.length) lines.push(`Cc: ${opts.cc.join(", ")}`);
-  if (opts.bcc?.length) lines.push(`Bcc: ${opts.bcc.join(", ")}`);
+  // Strip CR/LF on recipient headers too: reply() derives recipients from a
+  // fetched message's From/To/Cc headers rather than Zod email-validated input.
+  lines.push(`To: ${opts.to.map(stripCrlf).join(", ")}`);
+  if (opts.cc?.length) lines.push(`Cc: ${opts.cc.map(stripCrlf).join(", ")}`);
+  if (opts.bcc?.length) {
+    lines.push(`Bcc: ${opts.bcc.map(stripCrlf).join(", ")}`);
+  }
   // Encode the subject as RFC-2047 if it has non-ASCII chars.
   lines.push(`Subject: ${encodeHeaderValue(opts.subject ?? "")}`);
   lines.push("MIME-Version: 1.0");

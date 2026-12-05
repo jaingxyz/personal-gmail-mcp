@@ -201,6 +201,59 @@ describe("send tools", () => {
     expect(decoded).toContain("bob@x.com");
   });
 
+  it("reply strips CRLF in crafted From/To/Cc headers and deduplicates case-insensitively", async () => {
+    const { reply } = await import("../src/tools/send.js");
+    mock.client.users.messages.get.mockResolvedValueOnce({
+      data: {
+        id: "orig2",
+        threadId: "thread10",
+        payload: {
+          headers: [
+            {
+              name: "From",
+              value: "<alice@x.com\r\nBcc: spy@evil.com>",
+            },
+            {
+              name: "To",
+              value: "ALICE@x.com, Bob <bob@x.com>, bob@X.com",
+            },
+            { name: "Cc", value: "BOB@x.com, carol@x.com" },
+            { name: "Subject", value: "Re: Hi" },
+          ],
+        },
+      },
+    });
+    await reply({
+      messageId: "orig2",
+      body: "Safe reply",
+      bodyFormat: "text",
+      replyAll: true,
+    });
+    const arg = mock.client.users.messages.send.mock.calls[0][0] as {
+      requestBody: { raw: string };
+    };
+    const decoded = Buffer.from(arg.requestBody.raw, "base64url").toString(
+      "utf8",
+    );
+    expect(decoded).not.toMatch(/\r\nBcc:/);
+    expect(decoded).toContain("Cc: bob@x.com, carol@x.com");
+  });
+
+  it("reply throws when original message has no From header", async () => {
+    const { reply } = await import("../src/tools/send.js");
+    mock.client.users.messages.get.mockResolvedValueOnce({
+      data: { id: "orig3", payload: { headers: [] } },
+    });
+    await expect(
+      reply({
+        messageId: "orig3",
+        body: "Hello",
+        bodyFormat: "text",
+        replyAll: false,
+      }),
+    ).rejects.toThrow(/no valid From header/);
+  });
+
   it("createDraft then sendDraft", async () => {
     const { createDraft, sendDraft } = await import("../src/tools/send.js");
     const d = (await createDraft({
