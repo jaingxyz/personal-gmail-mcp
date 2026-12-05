@@ -103,7 +103,7 @@ export async function getAuthClient(
  * device-code for Gmail, so we spin up a throwaway localhost listener, open
  * the consent page in the browser, and capture the redirected auth code.
  */
-const KNOWN_OAUTH_ERRORS = [
+const CALLBACK_ERROR_CODES = [
   "access_denied",
   "invalid_request",
   "unauthorized_client",
@@ -131,12 +131,11 @@ async function runLoopbackFlow(): Promise<OAuth2Client> {
         if (error) {
           // Map to RFC 6749 constant literals so untrusted callback query bytes
           // never propagate into logs or HTML responses.
-          const knownError =
-            KNOWN_OAUTH_ERRORS.find((e) => e === error) ??
-            "authorization_failed";
-          finish(res, 400, `Authorization failed: ${knownError}`);
+          const reasonCode =
+            CALLBACK_ERROR_CODES.find((e) => e === error) ?? "request_rejected";
+          finish(res, 400, `Authorization failed: ${reasonCode}`);
           cleanup();
-          reject(new Error(`OAuth error: ${knownError}`));
+          reject(new Error(`Callback error: ${reasonCode}`));
           return;
         }
         if (returnedState !== state) {
