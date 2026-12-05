@@ -9,8 +9,18 @@ adheres to [Semantic Versioning](https://semver.org/).
 - **Retired** the npm package and Smithery listing; the project is now
   source-only (`package.json` is marked `private`, the npm release workflow and
   `smithery.yaml` are removed). Install from a clone — see the README.
-- **Security:** dependency updates for `@modelcontextprotocol/sdk`, `hono`,
-  `proxy-addr` and `vitest` advisories.
+- **Security:**
+  - Updated transitive dependencies (`cross-spawn`, `hono`, `@hono/node-server`,
+    `fast-uri`) to resolve critical and moderate advisories.
+  - Hardened `buildRawMessage` and `reply` against CRLF MIME header injection in
+    recipient headers derived from fetched messages, and deduplicated `replyAll`
+    recipients case-insensitively.
+  - Hardened loopback OAuth callback HTML escaping, security headers, loopback
+    host validation, Windows browser launch (`rundll32`), and CLI error logging
+    against log injection (CodeQL `js/log-injection`).
+  - Migrated `dependabot-auto-merge` workflow from `pull_request_target` to
+    `pull_request` for compatibility with GitHub's public-repo policy, and added
+    `fast-check` property-based fuzz tests + stdio integration tests.
 
 ## 0.1.2
 

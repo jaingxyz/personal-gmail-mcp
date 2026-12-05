@@ -2,7 +2,12 @@
 // Copyright (C) 2026 jaingxyz
 import { z } from "zod";
 import { gmailClient } from "../google.js";
-import { buildRawMessage, header, type GmailMessage } from "./helpers.js";
+import {
+  buildRawMessage,
+  header,
+  stripCrlf,
+  type GmailMessage,
+} from "./helpers.js";
 
 const recipientList = z
   .array(z.string().email())
@@ -78,13 +83,24 @@ export async function reply(input: ReplyInput): Promise<unknown> {
   ).data as GmailMessage;
 
   const from = header(orig, "From");
-  const to = from ? [extractEmail(from)] : [];
+  const replyToAddr = from ? extractEmail(from) : "";
+  if (!replyToAddr) {
+    throw new Error(
+      `Cannot reply to message ${input.messageId}: original message has no valid From header.`,
+    );
+  }
+  const to = [replyToAddr];
+  const seen = new Set([replyToAddr.toLowerCase()]);
   const cc: string[] = [];
   if (input.replyAll) {
     for (const raw of [header(orig, "To"), header(orig, "Cc")]) {
       for (const addr of splitAddresses(raw)) {
         const email = extractEmail(addr);
-        if (email && email !== to[0]) cc.push(email);
+        const lower = email.toLowerCase();
+        if (email && !seen.has(lower)) {
+          seen.add(lower);
+          cc.push(email);
+        }
       }
     }
   }
@@ -167,9 +183,13 @@ export async function sendDraft(input: SendDraftInput): Promise<unknown> {
 }
 
 // "Display Name <a@b.com>" -> "a@b.com"; bare "a@b.com" -> "a@b.com".
+// Strips CR/LF (handling folded headers safely) and drops trailing tokens
+// smuggled after whitespace (e.g. "<a@b.com\r\nBcc: evil@x.com>").
 export function extractEmail(addr: string): string {
-  const m = addr.match(/<([^>]+)>/);
-  return (m ? m[1] : addr).trim();
+  const clean = stripCrlf(addr);
+  const m = clean.match(/<([^>]+)>/);
+  const candidate = (m ? m[1] : clean).trim();
+  return candidate.split(/\s+/)[0] ?? "";
 }
 
 // Split a header value on commas that separate addresses (naive but adequate

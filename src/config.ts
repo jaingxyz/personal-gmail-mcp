@@ -71,6 +71,18 @@ function required(name: string): string {
   return v;
 }
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+function resolveRedirectHost(): string {
+  const host = (process.env.GOOGLE_REDIRECT_HOST || "127.0.0.1").trim();
+  if (!LOOPBACK_HOSTS.has(host.toLowerCase())) {
+    throw new Error(
+      `Invalid GOOGLE_REDIRECT_HOST "${host}": must be a loopback address (127.0.0.1, localhost, or [::1]).`,
+    );
+  }
+  return host;
+}
+
 export const config = {
   version: readVersion(),
   clientId: required("GOOGLE_CLIENT_ID"),
@@ -79,7 +91,7 @@ export const config = {
   // port is appended before the redirect is registered with Google. A Desktop
   // OAuth client accepts any http://127.0.0.1 / http://localhost port, so we
   // don't have to pre-register a fixed one.
-  redirectHost: process.env.GOOGLE_REDIRECT_HOST || "127.0.0.1",
+  redirectHost: resolveRedirectHost(),
   // Delegated scopes. mail.google.com gives full mailbox (read/modify/send);
   // calendar.events covers event CRUD on a known calendar (incl. "primary");
   // calendar.calendarlist.readonly is needed to ENUMERATE calendars
