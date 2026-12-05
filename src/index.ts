@@ -13,6 +13,6 @@ async function main(): Promise<void> {
 
 main().catch((err: unknown) => {
   const raw = err instanceof Error ? err.message : String(err);
-  console.error("[personal-gmail-mcp] fatal:", raw.replace(/\r|\n/g, " "));
+  console.error("[personal-gmail-mcp] fatal:", raw.replace(/[\r\n]+/g, ""));
   process.exit(1);
 });
