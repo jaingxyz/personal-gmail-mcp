@@ -103,6 +103,16 @@ export async function getAuthClient(
  * device-code for Gmail, so we spin up a throwaway localhost listener, open
  * the consent page in the browser, and capture the redirected auth code.
  */
+const KNOWN_OAUTH_ERRORS = [
+  "access_denied",
+  "invalid_request",
+  "unauthorized_client",
+  "unsupported_response_type",
+  "invalid_scope",
+  "server_error",
+  "temporarily_unavailable",
+] as const;
+
 async function runLoopbackFlow(): Promise<OAuth2Client> {
   return new Promise<OAuth2Client>((resolvePromise, reject) => {
     const state = randomBytes(16).toString("hex");
@@ -119,10 +129,14 @@ async function runLoopbackFlow(): Promise<OAuth2Client> {
         const error = url.searchParams.get("error");
 
         if (error) {
-          const safeError = sanitizeLogValue(error);
-          finish(res, 400, `Authorization failed: ${safeError}`);
+          // Map to RFC 6749 constant literals so untrusted callback query bytes
+          // never propagate into logs or HTML responses.
+          const knownError =
+            KNOWN_OAUTH_ERRORS.find((e) => e === error) ??
+            "authorization_failed";
+          finish(res, 400, `Authorization failed: ${knownError}`);
           cleanup();
-          reject(new Error(`OAuth error: ${safeError}`));
+          reject(new Error(`OAuth error: ${knownError}`));
           return;
         }
         if (returnedState !== state) {
@@ -162,14 +176,14 @@ async function runLoopbackFlow(): Promise<OAuth2Client> {
             cleanup();
             resolvePromise(client);
           })
-          .catch((err) => {
+          .catch(() => {
             finish(res, 500, "Token exchange failed.");
             cleanup();
-            reject(err);
+            reject(new Error("OAuth token exchange failed"));
           });
-      } catch (err) {
+      } catch {
         cleanup();
-        reject(err);
+        reject(new Error("Malformed OAuth callback request"));
       }
     });
 

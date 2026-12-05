@@ -12,8 +12,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  const raw = err instanceof Error ? (err.stack ?? err.message) : String(err);
-  const safe = raw.replace(/\r|\n/g, " ");
+  const raw = err instanceof Error ? err.message : String(err);
+  const safe = raw.replace(/[\r\n]+/g, "");
   console.error(`[whoami] error: ${safe}`);
   process.exit(1);
 });
