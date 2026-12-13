@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/), and this project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.2.0
 
 - **Retired** the npm package and Smithery listing; the project is now
   source-only (`package.json` is marked `private`, the npm release workflow and
