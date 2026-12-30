@@ -60,7 +60,7 @@
       "gaxios": "^7.3.1"
     },
     "hono": "^4.13.28",
-    "minimatch": "^11.0.10",
+    "minimatch": "^11.0.31",
     "proxy-addr": "^2.0.8"
   },
   "dependencies": {
